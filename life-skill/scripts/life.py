@@ -113,7 +113,7 @@ def cmd_task(args):
     fm = {
         "type": "task",
         "title": args.title,
-        "status": "pending",
+        "status": "todo",
         "created": date.today().isoformat(),
     }
     if args.due:
@@ -128,9 +128,10 @@ def cmd_appt(args):
     fm = {
         "type": "appointment",
         "title": args.title,
-        "date": args.date,
-        "status": "pending",
+        "due": args.due,
+        "status": "todo",
         "created": date.today().isoformat(),
+        "taskSourceType": "taskNotes",
     }
     if args.time:
         fm["time"] = args.time
@@ -146,10 +147,12 @@ def cmd_pet(args):
     title = f"{args.pet} - {args.item}"
     fm = {
         "type": "pet-health",
+        "title": title,
         "pet": args.pet,
         "item": args.item,
-        "status": "pending",
+        "status": "todo",
         "created": date.today().isoformat(),
+        "taskSourceType": "taskNotes",
     }
     if args.due:
         fm["due"] = args.due
@@ -163,7 +166,7 @@ def cmd_list(args):
     notes = read_all_notes()
     filtered = [
         (p, fm) for p, fm in notes
-        if fm.get("status") != "done"
+        if fm.get("status") not in ("done", "cancelled")
         and (not args.type or fm.get("type", "").startswith(args.type))
     ]
     if not filtered:
@@ -184,7 +187,7 @@ def cmd_due(args):
     cutoff = today + timedelta(days=args.days)
     overdue, upcoming = [], []
     for path, fm in notes:
-        if fm.get("status") == "done":
+        if fm.get("status") in ("done", "cancelled"):
             continue
         due = get_due(fm)
         if not due:
@@ -224,7 +227,7 @@ def cmd_done(args):
             print(f"  {p.name}")
         sys.exit(1)
     path, _ = matches[0]
-    updated = re.sub(r"^status: pending$", "status: done", path.read_text(), flags=re.MULTILINE)
+    updated = re.sub(r"^status: (todo|pending)$", "status: done", path.read_text(), flags=re.MULTILINE)
     path.write_text(updated)
     print(f"Done: {path.name}")
 
@@ -250,7 +253,7 @@ def cmd_morning(args):
     today = date.today()
     overdue, due_today, soon, month = [], [], [], []
     for path, fm in notes:
-        if fm.get("status") == "done":
+        if fm.get("status") in ("done", "cancelled"):
             continue
         due = get_due(fm)
         if not due:
@@ -299,7 +302,7 @@ def main():
 
     a = sub.add_parser("appt", help="Add an appointment")
     a.add_argument("--title", required=True)
-    a.add_argument("--date", required=True, metavar="YYYY-MM-DD")
+    a.add_argument("--due", required=True, metavar="YYYY-MM-DD")
     a.add_argument("--time", metavar="HH:MM")
     a.add_argument("--location")
     a.add_argument("--notes")
